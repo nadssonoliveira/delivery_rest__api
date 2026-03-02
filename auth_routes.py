@@ -1,6 +1,7 @@
 #type:ignore
 # Libs
 from fastapi import APIRouter,HTTPException, Depends
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from jose import jwt, JWTError
 from datetime import datetime,timedelta, timezone
@@ -75,6 +76,20 @@ async def login(login_schema:LoginSchema,session:Session=Depends(pick_up_session
     return {
         'access_token':access_token,
         'refresh_token':refersh_token, 
+        'token_type':'Bearer'
+        }
+
+
+@auth_router.post('/login-form')
+async def login_form(form_data:OAuth2PasswordRequestForm = Depends(),session:Session=Depends(pick_up_session)):
+    user = auth_user(form_data.username,form_data.password,session)
+
+    if not user:
+        raise HTTPException(status_code=400, detail='Credenciais inválidas.')
+    
+    access_token = create_token(user.id)
+    return {
+        'access_token':access_token,
         'token_type':'Bearer'
         }
 
