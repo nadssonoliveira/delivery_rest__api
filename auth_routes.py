@@ -8,7 +8,7 @@ from datetime import datetime,timedelta, timezone
 from models import User
 from schemas import UserSchema,LoginSchema
 # Methods & Const
-from dependencies import pick_up_session
+from dependencies import pick_up_session,verify_token
 from main import bcrypt_context, ALGORITHM,ACCESS_TOKEN_EXPIRE_MINUTES,SECRET_KEY
 
 
@@ -20,15 +20,12 @@ FAKE_HASH = bcrypt_context.hash('senha fake')
 def create_token(user_id:int, token_timeout=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)):
     expiration_time = datetime.now(timezone.utc) +  token_timeout #type:ignore
     info_dict = {
-        'sub':user_id,
+        'sub':str(user_id),
         'exp':expiration_time
         }
     encoded_jwt = jwt.encode(info_dict,SECRET_KEY,ALGORITHM)#type:ignore
     return encoded_jwt
 
-def verify_token(token,session:Session):
-    user = session.query(User).filter(User.id==1).first()
-    return user
 
 def auth_user(email,senha,session):
     user = session.query(User).filter(User.email==email).first() #type:ignore
@@ -83,8 +80,7 @@ async def login(login_schema:LoginSchema,session:Session=Depends(pick_up_session
 
 
 @auth_router.get('/refresh')
-async def use_refresh_token(token, session:Session=Depends(pick_up_session)):
-    user = verify_token(token,session) 
+async def use_refresh_token(user:User=Depends(verify_token)):
     access_token=create_token(user.id)
     return {
         'access_token':access_token,

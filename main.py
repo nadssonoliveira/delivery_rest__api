@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.security import OAuth2PasswordBearer
 from passlib.context import CryptContext
 import dotenv
 import os
@@ -11,6 +12,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES= int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES'))#type:
 app = FastAPI()
 
 bcrypt_context = CryptContext(schemes=['bcrypt'],deprecated='auto')
+oauth2_schema = OAuth2PasswordBearer(tokenUrl='auth/login')
 
 from auth_routes import auth_router
 from order_routes import order_router
