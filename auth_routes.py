@@ -29,7 +29,7 @@ def create_token(user_id:int, token_timeout=timedelta(minutes=ACCESS_TOKEN_EXPIR
 
 
 def auth_user(email,senha,session):
-    user = session.query(User).filter(User.email==email).first() #type:ignore
+    user = session.query(User).filter(User.email==email).first() 
     pass_hash = user.senha if user else FAKE_HASH
     is_valid_pass = bcrypt_context.verify(senha,pass_hash)
 
@@ -49,7 +49,7 @@ async def home():
 
 @auth_router.post('/create')
 async def create_account(user_schema:UserSchema,session:Session=Depends(pick_up_session)):
-    user = session.query(User).filter(user_schema.email==User.email).first() #type:ignore
+    user = session.query(User).filter(User.email==user_schema.email).first() 
    
     if not user:
         # Criptografando senha
