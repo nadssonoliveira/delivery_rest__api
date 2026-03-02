@@ -1,7 +1,7 @@
 from sqlalchemy.orm import sessionmaker
 from models import  db
 
-def pegar_sessao():
+def pick_up_session():
     try:
         Session = sessionmaker(bind=db)
         session = Session()
