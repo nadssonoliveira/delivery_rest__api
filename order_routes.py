@@ -15,7 +15,7 @@ MSG_UNAUTHORIZED = 'Você não tem autorização para realizar essa operação.'
 @order_router.get('/')
 async def pedidos():
     '''
-    Essa é a rota padrão para os produtos do sistema.
+        Essa é a rota padrão para os produtos do sistema.
     '''
     return {'mensagem':'Você acessou a rota de pedidos.'}
 
@@ -23,6 +23,15 @@ async def pedidos():
 # Usando schema para padronização de entrada de dados 
 @order_router.post('/pedido/criar')
 async def create_order(user:User=Depends(verify_token),session:Session=Depends(pick_up_session)):
+    """
+        Cria um novo pedido relacionado ao usuário autenticado.
+       
+        O pedido será automaticamente associado ao usuário do token JWT.
+        retorna:
+        - **200**: Pedido criado com sucesso
+        - **401**: Usuário não autenticado
+    """
+
     novo_pedido = Order(usuario=user.id)
     session.add(novo_pedido)
     session.commit()
@@ -30,11 +39,24 @@ async def create_order(user:User=Depends(verify_token),session:Session=Depends(p
 
 @order_router.post('/pedido/cancelar/{order_id}')
 async def cancel_order(order_id:int,session:Session=Depends(pick_up_session),user:User=Depends(verify_token)):
+    ''' 
+        Cancela um pedido específico pelo ID.
+
+        O pedido deve pertencer ao usuário autenticado ou o usuário deve possuir permissão de administrador.
+
+        Parâmetros:
+        - **order_id**: ID do pedido a ser cancelado.
+
+        retorna:
+        - **200**: Pedido cancelado com sucesso.
+        - **401**: Não é o dono pedido e não possui permissão de administrador.
+        - **404**: Pedido não encontrado.
+    '''
     
     order = session.query(Order).filter(Order.id==order_id).first()
 
     if not order:
-        raise HTTPException(status_code=400, detail='Pedido não encontrado.')
+        raise HTTPException(status_code=404, detail='Pedido não encontrado.')
     
     if not user.admin and user.id != order.usuario:
         raise HTTPException(status_code=401, detail='Você não tem autorização para modificar este pedido.')
@@ -48,16 +70,26 @@ async def cancel_order(order_id:int,session:Session=Depends(pick_up_session),use
     }
 
 
-@order_router.get('/listar')
+@order_router.get('/listar',response_model=List[ResponseOrderSchema])
 async def list_orders(session:Session=Depends(pick_up_session), user:User=Depends(verify_token)):
+    '''
+        Lista todos os pedidos cadastrados no sistema.
+
+        Apenas usuários com permissão de administrador podem acessar esta rota.
+
+        retorna:
+        - **200**: Lista de pedidos em formato JSON .
+        - **401**: Usuário não autenticado.
+        - **403**: Usuário autenticado,mas sem permissão de administrador.
+    '''
+
+
     if not user.admin: 
-        raise HTTPException(status_code=401, detail=MSG_UNAUTHORIZED)
+        raise HTTPException(status_code=403, detail=MSG_UNAUTHORIZED)
     
     orders = session.query(Order).all()
 
-    return {
-        'Pedidos': orders
-    }
+    return orders
 
 
 @order_router.post('/pedido/add-item-pedido/{order_id}')
@@ -66,14 +98,27 @@ async def add_order_item(
         session:Session=Depends(pick_up_session), 
         user:User=Depends(verify_token)
     ):
+    '''
+        Adiciona item a um pedido específico pelo ID.
+
+        O pedido deve pertencer ao usuário autenticado ou o usuário deve possuir permissão de administrador.
+
+        Parâmetros:
+        - **order_id**: ID do pedido ao qual o item será adicionado.
+
+        Retorna:
+        - **200**: Item adicionado com sucesso.
+        - **401**: Usuário não autenticado.
+        - **403**: Usuário autenticado, mas não é dono do pedido e não possui permissão de administrador.
+        - **404**: Pedido não encontrado.
+    '''
+
     order = session.query(Order).filter(Order.id==order_id).first()
 
     if not order:
-        raise HTTPException(status_code=400,detail='Pedido não encontrado.')
+        raise HTTPException(status_code=404,detail='Pedido não encontrado.')
     if not user.admin and user.id != order.usuario: 
-        raise HTTPException(status_code=401,detail=MSG_UNAUTHORIZED)
-    if order.status.lower() == 'cancelado':
-        raise HTTPException(status_code=400, detail='Este pedido não está mais disponível.')
+        raise HTTPException(status_code=403,detail=MSG_UNAUTHORIZED)
     
     order_item= OrderItem(
         order_item_schema.quantidade,
@@ -98,33 +143,62 @@ async def remove_order_item(
         session:Session=Depends(pick_up_session), 
         user:User=Depends(verify_token)
     ):
+
+    '''
+        Remove  um item específico do pedido pelo ID do item.
+
+        O usuário deve ser o dono do pedido ou possui permissão de administrador.
+
+        Parâmetros:
+        - **order_item_id**: ID do item que será removido do pedido.
+
+        Retorna:
+        - **200**: Item removido com sucesso.
+        - **401**: Usuário não autênticado.
+        - **403**: Usuário não é dono do pedido e não possui permissão de administrador.
+        - **404**: Pedido ou Item não encontrado.
+    
+    '''
+
+
     order_item = session.query(OrderItem).filter(OrderItem.id==order_item_id).first()
     order = session.query(Order).filter(Order.id==order_item.pedido).first()
-
-    if not order_item:
-        raise HTTPException(status_code=400,detail='Item do pedido não encontrado.')
+    if not order:
+        raise HTTPException(status_code=404,detail='Pedido ou Item não encontrado.')
     if not user.admin and user.id != order_item.order.usuario: 
-        raise HTTPException(status_code=401,detail=MSG_UNAUTHORIZED)
+        raise HTTPException(status_code=403,detail=MSG_UNAUTHORIZED)
     session.delete(order_item)
     order.calc_preco()
     session.commit()
     return {
         'mensagem':'Item removido com sucesso.',
-        'qtd_itens_pedido':len(order.itens),
         'pedido': order
     }
 
 
 @order_router.post('/pedido/finaliza/{order_id}')
 async def complete_order(order_id:int,session:Session=Depends(pick_up_session),user:User=Depends(verify_token)):
+    """
+        Finaliza um pedido específico pelo ID.
+
+        O pedido deve pertencer ao usuário autenticado ou o usuário deve possuir permissão de administrador.
+
+        Parâmetros:
+        - **order_id**: ID do pedido a ser finzalizado.
+
+        retorna:
+        - **200**: Pedido finzalizado com sucesso.
+        - **401**: Não é o dono pedido e não possui permissão de administrador.
+        - **404**: Pedido não encontrado.
+    """
     
     order = session.query(Order).filter(Order.id==order_id).first()
 
     if not order:
-        raise HTTPException(status_code=400, detail='Pedido não encontrado.')
+        raise HTTPException(status_code=404, detail='Pedido não encontrado.')
     
     if not user.admin and user.id != order.usuario:
-        raise HTTPException(status_code=401, detail='Você não tem autorização para modificar este pedido.')
+        raise HTTPException(status_code=403, detail='Você não tem autorização para modificar este pedido.')
 
     order.status = 'FINALIZADO'
     session.commit()
@@ -141,16 +215,41 @@ async def find_order(
     session:Session=Depends(pick_up_session), 
     user:User=Depends(verify_token)
     ):
+    '''
+        Busca um pedido específico pelo ID.
+
+        O usuário deve ser dono do pedido ou ter permissão de administrador.
+
+        Parâmetros:
+        - **order_id**: ID do pedido a ser retornado.
+
+        Retorna:
+        - **200**: Pedido em formato JSON.
+        - **401**: Usuário não autenticado.
+        - **403**: Usuário autenticado, mas não é dono do pedido e não tem permissão de administrador.
+        - **404**: Pedido não encontrado.
+    '''
+
+
     order = session.query(Order).filter(Order.id==order_id).first()
     if not order:
-        raise HTTPException(status_code=400, detail='Pedido não encontrado ou não existe.')
+        raise HTTPException(status_code=404, detail='Pedido não encontrado ou não existe.')
     if not user.admin and user.id != order.usuario: 
-        raise HTTPException(status_code=401, detail=MSG_UNAUTHORIZED)
+        raise HTTPException(status_code=403, detail=MSG_UNAUTHORIZED)
     
     return order
 
 @order_router.get('/listar/pedidos-usuario',response_model=List[ResponseOrderSchema])
 async def list_orders(session:Session=Depends(pick_up_session), user:User=Depends(verify_token)):
+    '''
+        Lista todos os pedidos cadastrados do usuário autenticado.
+
+        Apenas pedidos pertencentes ao usuário do token JWT serão retornados.
+
+        Retorna:
+        - **200**: Lista de pedidos em formato JSON .
+        - **401**: Usuário não autenticado.
+    '''
     
     orders = session.query(Order).filter(Order.usuario==user.id).all()
  
