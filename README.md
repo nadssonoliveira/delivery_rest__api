@@ -31,7 +31,7 @@ Para acessar rotas protegidas:
 
 1. Clone o repositório:
 ```bash
-    git clone https://github.com/nadssonoliveira/
+    git clone https://github.com/nadssonoliveira/delivery_rest__api
 ```
 2. Ative seu ambiente virtual:
 ```bash
