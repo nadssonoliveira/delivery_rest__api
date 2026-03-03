@@ -55,7 +55,7 @@ async def create_account(user_schema:UserSchema,session:Session=Depends(pick_up_
         # Criptografando senha
         encrypted_pass = bcrypt_context.hash(user_schema.senha)
 
-        new_user = User(user_schema.nome,user_schema.email,encrypted_pass)
+        new_user = User(user_schema.nome,user_schema.email,encrypted_pass,admin=user_schema.admin)
         session.add(new_user)
         session.commit()
         return {'mensagem':f'Usuário cadastrado com sucesso. {user_schema.nome}-{user_schema.email}'}

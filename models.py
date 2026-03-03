@@ -2,7 +2,7 @@ from sqlalchemy import (
     create_engine, Column, String, 
     Integer, Boolean,Float, ForeignKey
     )
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import declarative_base,relationship
 from sqlalchemy_utils.types import ChoiceType
 
 
@@ -35,25 +35,22 @@ class User(Base):
 class Order(Base):
 
     __tablename__ = 'pedidos'
-
-    # Choices
-    # STATUS_PEDIDO = (
-    #     ('PENDENTE','PENDENTE'),
-    #     ('CANCELADO','CANCELADO'),
-    #     ('FINALIZADO','FINALIZADO'),
-    # )
     
     # Fields
     id = Column('id',Integer,primary_key=True, autoincrement=True)
     status = Column('status', String)
     usuario = Column('usuario', ForeignKey('usuarios.id'),nullable=False)
     preco = Column('preco',Float(2))
+    itens = relationship('OrderItem',cascade='all, delete',)
 
     # Init
     def __init__(self,usuario, status:str='PENDENTE',preco:float=0):
         self.usuario = usuario
         self.status = status
         self.preco = preco
+
+    def calc_preco(self):
+        self.preco = sum(item.preco_unitario * item.quantidade for item in self.itens)
 
 class OrderItem(Base): 
     __tablename__ = 'pedido_itens'
@@ -73,7 +70,7 @@ class OrderItem(Base):
     preco_unitario = Column('preco unitario',Float(2))
     pedido = Column('pedido', ForeignKey('pedidos.id'),nullable=False)
 
-    def __init__(self, pedido,quantidade:int,sabor:str, preco_unitario:float, tamanho:str):
+    def __init__(self,quantidade:int,sabor:str, preco_unitario:float, tamanho:str, pedido):
         self.quantidade =quantidade
         self.sabor = sabor
         self.tamanho = tamanho
