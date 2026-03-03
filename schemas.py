@@ -1,5 +1,6 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, List
+
 
 class UserSchema(BaseModel):
     nome:str
@@ -32,5 +33,15 @@ class OrderItemSchema(BaseModel):
     tamanho:str
     preco_unitario:float
     
+    class Config:
+        from_attributes = True
+
+# Como um pedido vai ser entregue como resposta ao usuário.
+class ResponseOrderSchema(BaseModel):
+    id: int
+    status: str
+    preco: float
+    itens: List[OrderItemSchema]
+
     class Config:
         from_attributes = True

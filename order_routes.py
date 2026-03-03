@@ -2,9 +2,10 @@
 # # Order
 from fastapi import APIRouter,Depends,HTTPException
 from sqlalchemy.orm import Session
-from schemas import OrderItemSchema
+from schemas import OrderItemSchema,ResponseOrderSchema
 from models import Order,User,OrderItem
 from dependencies import pick_up_session,verify_token
+from typing import List
 
 order_router = APIRouter(prefix='/orders', tags=['orders'], dependencies=[Depends(verify_token)])
 
@@ -134,7 +135,7 @@ async def complete_order(order_id:int,session:Session=Depends(pick_up_session),u
         'pedido':order
     }
 
-@order_router.get('/pedido/{order_id}')
+@order_router.get('/pedido/{order_id}',response_model=ResponseOrderSchema)
 async def find_order(
     order_id:int,
     session:Session=Depends(pick_up_session), 
@@ -146,16 +147,11 @@ async def find_order(
     if not user.admin and user.id != order.usuario: 
         raise HTTPException(status_code=401, detail=MSG_UNAUTHORIZED)
     
-    return {
-        'quantidade_itens_pedido':len(order.itens),
-        'pedido': order
-    }
+    return order
 
-@order_router.get('/listar/pedidos-usuario')
+@order_router.get('/listar/pedidos-usuario',response_model=List[ResponseOrderSchema])
 async def list_orders(session:Session=Depends(pick_up_session), user:User=Depends(verify_token)):
     
     orders = session.query(Order).filter(Order.usuario==user.id).all()
  
-    return {
-        'Pedidos': orders
-    }
+    return orders
