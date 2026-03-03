@@ -135,7 +135,7 @@ async def complete_order(order_id:int,session:Session=Depends(pick_up_session),u
     }
 
 @order_router.get('/pedido/{order_id}')
-async def list_orders(
+async def find_order(
     order_id:int,
     session:Session=Depends(pick_up_session), 
     user:User=Depends(verify_token)
