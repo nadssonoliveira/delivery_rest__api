@@ -5,9 +5,10 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from jose import jwt, JWTError
 from datetime import datetime,timedelta, timezone
+from typing import List
 # Models & Schemas
 from models import User
-from schemas import UserSchema,LoginSchema
+from schemas import UserSchema,LoginSchema,ResponseUserSchema
 # Methods & Const
 from dependencies import pick_up_session,verify_token
 from main import bcrypt_context, ALGORITHM,ACCESS_TOKEN_EXPIRE_MINUTES,SECRET_KEY
@@ -101,3 +102,11 @@ async def use_refresh_token(user:User=Depends(verify_token)):
         'access_token':access_token,
         'token_type':'Bearer'
         }
+
+@auth_router.get('/list', response_model=List[ResponseUserSchema])
+async def list_users(user:User=Depends(verify_token),session:Session=Depends(pick_up_session)):
+    if not user.admin:
+        raise HTTPException(status_code=403, detail='Você não possui permissão para realizar esta operação.')
+    
+    users = session.query(User).all()
+    return users

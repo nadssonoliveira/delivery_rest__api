@@ -45,3 +45,9 @@ class ResponseOrderSchema(BaseModel):
 
     class Config:
         from_attributes = True
+class ResponseUserSchema(BaseModel):
+    nome: str
+    email: str
+    admin: bool
+    class Config:
+        from_attributes = True
